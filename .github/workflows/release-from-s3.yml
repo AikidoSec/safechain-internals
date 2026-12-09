@@ -48,9 +48,39 @@ jobs:
           curl --fail --location --show-error --silent \
             "${S3_BASE_URL}/${TAG}/EndpointProtection-arm64.el10.rpm" \
             --output EndpointProtection-arm64.el10.rpm
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity.msi" \
+            --output NoonSecurity.msi
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity.pkg" \
+            --output NoonSecurity.pkg
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity-amd64.deb" \
+            --output NoonSecurity-amd64.deb
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity-amd64.el9.rpm" \
+            --output NoonSecurity-amd64.el9.rpm
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity-amd64.el10.rpm" \
+            --output NoonSecurity-amd64.el10.rpm
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity-amd64.pkg.tar.zst" \
+            --output NoonSecurity-amd64.pkg.tar.zst
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity-arm64.deb" \
+            --output NoonSecurity-arm64.deb
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity-arm64.el9.rpm" \
+            --output NoonSecurity-arm64.el9.rpm
+          curl --fail --location --show-error --silent \
+            "${S3_BASE_URL}/${TAG}/NoonSecurity-arm64.el10.rpm" \
+            --output NoonSecurity-arm64.el10.rpm
           cp EndpointProtection.pkg EndpointProtection-mdm.pkg
           cp EndpointProtection.pkg "EndpointProtection-${VERSION}.pkg"
           cp EndpointProtection.msi "EndpointProtection-${VERSION}.msi"
+          cp NoonSecurity.pkg NoonSecurity-mdm.pkg
+          cp NoonSecurity.pkg "NoonSecurity-${VERSION}.pkg"
+          cp NoonSecurity.msi "NoonSecurity-${VERSION}.msi"
           ls -la EndpointProtection.msi EndpointProtection.pkg \
             EndpointProtection-mdm.pkg \
             "EndpointProtection-${VERSION}.pkg" \
@@ -61,7 +91,18 @@ jobs:
             EndpointProtection-amd64.pkg.tar.zst \
             EndpointProtection-arm64.deb \
             EndpointProtection-arm64.el9.rpm \
-            EndpointProtection-arm64.el10.rpm
+            EndpointProtection-arm64.el10.rpm \
+            NoonSecurity.msi NoonSecurity.pkg \
+            NoonSecurity-mdm.pkg \
+            "NoonSecurity-${VERSION}.pkg" \
+            "NoonSecurity-${VERSION}.msi" \
+            NoonSecurity-amd64.deb \
+            NoonSecurity-amd64.el9.rpm \
+            NoonSecurity-amd64.el10.rpm \
+            NoonSecurity-amd64.pkg.tar.zst \
+            NoonSecurity-arm64.deb \
+            NoonSecurity-arm64.el9.rpm \
+            NoonSecurity-arm64.el10.rpm
 
       - name: Create draft GitHub release
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
@@ -79,5 +120,16 @@ jobs:
             EndpointProtection-arm64.deb
             EndpointProtection-arm64.el9.rpm
             EndpointProtection-arm64.el10.rpm
+            NoonSecurity.msi
+            NoonSecurity.pkg
+            NoonSecurity-*.pkg
+            NoonSecurity-*.msi
+            NoonSecurity-amd64.deb
+            NoonSecurity-amd64.el9.rpm
+            NoonSecurity-amd64.el10.rpm
+            NoonSecurity-amd64.pkg.tar.zst
+            NoonSecurity-arm64.deb
+            NoonSecurity-arm64.el9.rpm
+            NoonSecurity-arm64.el10.rpm
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
