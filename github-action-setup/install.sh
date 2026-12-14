@@ -4,8 +4,8 @@
 #
 # Inputs (environment):
 #   AIKIDO_TOKEN          enrollment token (required)
-#   AIKIDO_SELF_CHECK     "true" fails the step unless a known test package is
-#                         blocked through the exported settings (default: off)
+#   AIKIDO_SELF_CHECK     "true" fails the step unless traffic goes through the
+#                         agent (default: off)
 #   GITHUB_ENV            set by Actions; later steps read the variables
 #                         written here. Point it at a temp file to test locally.
 #
@@ -21,7 +21,8 @@ set -euo pipefail
 readonly INSTALLER_URL="https://raw.githubusercontent.com/AikidoSec/safe-chain/main/install-scripts/install-endpoint-linux.sh"
 START=/usr/bin/aikido-endpoint-protection-start
 LOG_DIR=/var/log/aikidosecurity/endpoint-protection
-TEST_URL="https://registry.npmjs.org/safe-chain-test/-/safe-chain-test-0.0.1-security.tgz"
+HIJACK_HOST="device-protection.aikido.help"
+MARKER='content="Protection Active"'
 
 in_actions() {
     [ "${GITHUB_ACTIONS:-}" = "true" ]
@@ -136,6 +137,7 @@ shopt -u nullglob
 dump_env() {
     # NUL-separated so values with newlines survive. Exits non-zero if a
     # drop-in can't be read or fails to load.
+    # shellcheck disable=SC2016 # expanded by the inner shell
     env -i PATH="$PATH" bash --noprofile --norc -c '
         for f in "$@"; do
             . "$f" || { echo "failed to load $f" >&2; exit 1; }
@@ -168,11 +170,23 @@ endgroup
 
 if [ "${AIKIDO_SELF_CHECK:-false}" = "true" ]; then
     group "Self-check"
-    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$TEST_URL" || true)
-    case "$code" in
-        403) echo "Blocked the test package (HTTP 403): later steps are protected." ;;
-        200) fail "The test package downloaded (HTTP 200): traffic is not going through the agent." ;;
-        *) fail "Self-check got HTTP '${code:-none}' for $TEST_URL; expected 403." ;;
-    esac
+    url="https://$HIJACK_HOST/"
+    # Only the agent's own page carries the marker.
+    for i in 1 2 3; do
+        # Capped so an unexpected response can never make the step download much.
+        out=$(curl -sS --max-time 10 --max-filesize 65536 "$url" 2>&1 | head -c 65536 || true)
+        if [[ $out == *"$MARKER"* ]]; then break; fi
+        if [ "$i" -lt 3 ]; then sleep 2; fi
+    done
+    if [[ $out != *"$MARKER"* ]]; then
+        reason="unexpected response"
+        if [[ $out == *"curl: ("* ]]; then
+            reason="curl: (${out##*curl: (}"
+            reason=${reason%%$'\n'*}
+        fi
+        show_agent_logs
+        fail "Self-check: $url failed ($reason): the agent did not answer, so traffic is not going through it or its CA is not trusted. Its logs are in the 'Agent logs' group above."
+    fi
+    echo "$url: traffic goes through the agent."
     endgroup
 fi
