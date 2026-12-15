@@ -26,7 +26,7 @@ Each job runs on its own machine, so add the step to every job that installs pac
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `token` | yes | | Device Protection token. Pass it from a secret. |
-| `self-check` | no | `false` | When `true`, the step fails unless a known test package is blocked afterwards. |
+| `self-check` | no | `false` | When `true`, the step fails unless traffic from later steps goes through the agent. It does not test blocking. |
 
 ## How it works
 

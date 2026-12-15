@@ -10,7 +10,7 @@ inputs:
     description: Device Protection token. Store it as a secret, e.g. secrets.AIKIDO_TOKEN.
     required: true
   self-check:
-    description: Fail the step unless a known test package is blocked afterwards.
+    description: When `true`, the step fails unless traffic from later steps goes through the agent.
     required: false
     default: "false"
 
