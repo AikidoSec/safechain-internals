@@ -88,7 +88,30 @@ command -v curl >/dev/null 2>&1 || fail "curl is required. Install it before thi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# The systemd service gets a clean environment, so pass it the run's GITHUB_*
+# variables before the package starts it; without them it isn't listed as CI/CD.
+write_ci_dropin() {
+    [ -d /run/systemd/system ] || return 0
+    local name value
+    {
+        echo "[Service]"
+        for name in GITHUB_ACTIONS GITHUB_SERVER_URL GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_REF_NAME; do
+            value=${!name:-}
+            [ -n "$value" ] || continue
+            value=${value//\\/\\\\}
+            value=${value//\"/\\\"}
+            value=${value//%/%%}
+            printf 'Environment="%s=%s"\n' "$name" "$value"
+        done
+    } >"$tmp/github-actions.conf"
+    local dir=/etc/systemd/system/aikido-endpoint-protection.service.d
+    as_root install -d -m 0755 "$dir" || return 1
+    as_root install -m 0644 "$tmp/github-actions.conf" "$dir/github-actions.conf" || return 1
+    as_root systemctl daemon-reload
+}
+
 group "Install Aikido Device Protection"
+write_ci_dropin || echo "Warning: could not pass the GitHub run details to the agent; this runner may be listed under Devices instead of CI/CD." >&2
 curl -fsSL --retry 3 -o "$tmp/install.sh" "$INSTALLER_URL" || fail "Could not download the installer from $INSTALLER_URL"
 export AIKIDO_TOKEN
 # Already root here, so the installer skips its own sudo/doas escalation
