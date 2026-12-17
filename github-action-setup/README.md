@@ -30,9 +30,10 @@ Each job runs on its own machine, so add the step to every job that installs pac
 
 ## How it works
 
-1. Installs the agent with the [Linux installer](https://github.com/AikidoSec/safe-chain/blob/main/install-scripts/install-endpoint-linux.sh) in container mode (the CI flavour: no reboot, nothing persisted).
-2. Starts it and waits until setup has finished.
-3. Exports the proxy and CA-trust variables the agent writes to `/etc/profile.d/aikido-*.sh` (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, `PIP_CERT`, ...) through `GITHUB_ENV`, so every later step gets them.
+1. On hosted runners, passes the run's `GITHUB_*` details (repository, run, branch) to the agent's systemd service with a drop-in, so the runner is listed under CI/CD.
+2. Installs the agent with the [Linux installer](https://github.com/AikidoSec/safe-chain/blob/main/install-scripts/install-endpoint-linux.sh) in container mode (the CI flavour: no reboot, nothing persisted).
+3. Starts it and waits until setup has finished.
+4. Exports the proxy and CA-trust variables the agent writes to `/etc/profile.d/aikido-*.sh` (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, `PIP_CERT`, ...) through `GITHUB_ENV`, so every later step gets them.
 
 The installer always installs the latest agent release.
 
