@@ -38,8 +38,20 @@ L4 proxy stderr|file|safechain-l4-proxy.err
 EOF
 }
 
+# Prints a fresh stop-commands token, or nothing and fails if /dev/urandom
+# gave no 16 bytes: a predictable token would let a log line resume commands.
 diag_token() {
-    echo "aikido-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    local hex
+    hex=$(od -An -N16 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')
+    [[ $hex =~ ^[0-9a-f]{32}$ ]] || return 1
+    echo "aikido-$hex"
+}
+
+# Prefixes every line, and every carriage-return segment (the runner splits
+# lines on CR too), so none can start a workflow command. Drains its input if
+# sed fails, so the writer never dies of SIGPIPE.
+diag_prefix() {
+    sed -e 's/\r/\r| /g' -e 's/^/| /' || cat >/dev/null
 }
 
 # Runs "$@" with its output (stderr folded into stdout, so the two streams
@@ -51,7 +63,11 @@ contained() {
         return
     fi
     local token rc=0
-    token=$(diag_token)
+    if ! token=$(diag_token); then
+        echo "Could not pick a stop-commands marker; output lines are prefixed with '| '."
+        "$@" 2>&1 | diag_prefix
+        return "${PIPESTATUS[0]}"
+    fi
     echo "::stop-commands::$token"
     "$@" 2>&1 || rc=$?
     # The output may end without a newline; the marker only counts at the
@@ -89,14 +105,14 @@ diag_count_lines() {
     LC_ALL=C awk 'END { print NR }'
 }
 
-# Captures the end of one file into $2; prints "lines bytes total_lines total_bytes".
+# Captures the end of one file into $2, reading at most DIAG_MAX_BYTES of it;
+# prints "lines bytes file_bytes".
 diag_capture() {
-    local f="$1" out="$2" total total_lines total_bytes
-    total=$(as_root wc -l -c -- "$f" 2>/dev/null) || return 1
-    read -r total_lines total_bytes _ <<<"$total"
-    if [ -n "$(as_root tail -c 1 -- "$f" 2>/dev/null)" ]; then total_lines=$((total_lines + 1)); fi
+    local f="$1" out="$2" size
+    size=$(as_root stat -c %s -- "$f" 2>/dev/null) || return 1
+    [[ $size =~ ^[0-9]+$ ]] || return 1
     as_root tail -c "$DIAG_MAX_BYTES" -- "$f" 2>/dev/null | tail -n "$DIAG_MAX_LINES" >"$out" || return 1
-    echo "$(diag_count_lines <"$out") $(wc -c <"$out" | tr -d ' ') $total_lines $total_bytes"
+    echo "$(diag_count_lines <"$out") $(wc -c <"$out" | tr -d ' ') $size"
 }
 
 diag_print_raw() {
@@ -108,13 +124,13 @@ diag_print_raw() {
         return
     fi
     for _ in 1 2 3; do
-        token=$(diag_token)
-        grep -qF -- "$token" "$cap" || break
+        token=$(diag_token) || token=""
+        if [ -n "$token" ] && ! grep -qF -- "$token" "$cap"; then break; fi
         token=""
     done
     echo "::group::$title"
     if [ -z "$token" ]; then
-        echo "(not shown: no stop-commands marker could be picked that is not in the log)"
+        echo "(not shown: could not pick a random stop-commands marker that is not in the log)"
     else
         echo "::stop-commands::$token"
         cat "$cap"
@@ -175,7 +191,7 @@ diag_findings() {
 # exit status.
 debug_dump() {
     set +eu
-    local dir="$1" label kind name f i=0 stats lines bytes total_lines total_bytes cut
+    local dir="$1" label kind name f i=0 stats lines bytes size cut
     local -a names=() caps=() status=()
     mkdir -p "$dir" || return 0
 
@@ -191,12 +207,12 @@ debug_dump() {
                 status+=("$label (${f##*/}): not readable")
                 continue
             fi
-            read -r lines bytes total_lines total_bytes <<<"$stats"
+            read -r lines bytes size <<<"$stats"
             cut=""
-            if [ "$total_bytes" -gt "$bytes" ] && [ "$lines" -lt "$DIAG_MAX_LINES" ]; then
+            if [ "$size" -gt "$bytes" ] && [ "$lines" -lt "$DIAG_MAX_LINES" ]; then
                 cut=", first line may be cut"
             fi
-            status+=("$label (${f##*/}): last $lines of $total_lines lines, $bytes of $total_bytes bytes$cut")
+            status+=("$label (${f##*/}): last $lines lines, $bytes of $size bytes$cut")
             names+=("$label ${f##*/}")
             caps+=("$dir/$i")
         done < <(diag_resolve "$kind" "$name")

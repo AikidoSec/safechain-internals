@@ -82,19 +82,20 @@ run() {
 }
 
 has_line() { grep -qxF -- "$1" <<<"$out" || fail_test "missing line: $1"; }
+lacks_line() { if grep -qxF -- "$1" <<<"$out"; then fail_test "unexpected line: $1"; fi; }
 lacks() { if grep -qF -- "$1" <<<"$out"; then fail_test "unexpected text: $1"; fi; }
 expect_rc() { [ "$rc" = "$1" ] || fail_test "exit $rc, want $1"; }
 
 # Replays the job log the way the Actions runner parses it and prints every
-# workflow command it would run. Lines inside stop-commands are inert until
-# the matching ::<token>:: line.
+# workflow command it would run. The runner splits lines on CR as well as LF.
+# Lines inside stop-commands are inert until the matching ::<token>:: line.
 commands_run() {
-    awk '
+    tr '\r' '\n' <<<"$out" | awk '
         { t = $0; sub(/^[ \t]+/, "", t) }
         stopped { if (t == "::" token "::") stopped = 0; next }
         index(t, "::stop-commands::") == 1 { token = substr(t, 18); stopped = 1; print t; next }
         index(t, "::") == 1 || index(t, "##[") == 1 { print t }
-        END { if (stopped) print "STILL-STOPPED" }' <<<"$out"
+        END { if (stopped) print "STILL-STOPPED" }'
 }
 
 # Only the action's own commands may run, whatever the logs contain.
@@ -175,11 +176,11 @@ lacks "stderr line 4800"
 has_line "::group::Agent logs: daemon log endpoint-protection.log (last 12 lines)"
 has_line "::group::Agent logs: L7 proxy stderr safechain-l7-proxy.err (last 2 lines)"
 # summary, from the same lines
-has_line "  daemon log (endpoint-protection.log): last 12 of 12 lines, 823 of 823 bytes"
-has_line "  daemon stderr (endpoint-protection.err): last 200 of 5000 lines, 3400 of 83893 bytes"
-has_line "  L7 proxy log (safechain-l7-proxy.2026-12-17-09.log): last 2 of 2 lines, 232 of 232 bytes"
-has_line "  L7 proxy log (safechain-l7-proxy.2026-12-17-10.log): last 5 of 5 lines, 444 of 444 bytes"
-has_line "  L7 proxy stderr (safechain-l7-proxy.err): last 2 of 2 lines, 126 of 126 bytes"
+has_line "  daemon log (endpoint-protection.log): last 12 lines, 823 of 823 bytes"
+has_line "  daemon stderr (endpoint-protection.err): last 200 lines, 3400 of 83893 bytes"
+has_line "  L7 proxy log (safechain-l7-proxy.2026-12-17-09.log): last 2 lines, 232 of 232 bytes"
+has_line "  L7 proxy log (safechain-l7-proxy.2026-12-17-10.log): last 5 lines, 444 of 444 bytes"
+has_line "  L7 proxy stderr (safechain-l7-proxy.err): last 2 lines, 126 of 126 bytes"
 has_line "  L4 proxy log (safechain-l4-proxy.<hour>.log): missing"
 has_line "  L4 proxy stderr (safechain-l4-proxy.err): not a regular file, skipped"
 has_line "  daemon process: not running"
@@ -244,8 +245,58 @@ reset_agent; mkdir -p "$LOG_DIR"
 head -c 100000 /dev/zero | tr '\0' x >"$LOG_DIR/endpoint-protection.err"
 run "$ACTION_DIR/install.sh" AIKIDO_DEBUG_LOGS=true FAKE_START=fail
 expect_rc 1
-has_line "  daemon stderr (endpoint-protection.err): last 1 of 1 lines, 65536 of 100000 bytes, first line may be cut"
+has_line "  daemon stderr (endpoint-protection.err): last 1 lines, 65536 of 100000 bytes, first line may be cut"
 [ "$(awk 'length($0) == 65536 && /^x+$/' <<<"$out" | wc -l | tr -d ' ')" = 1 ] || fail_test "capped line not printed once at 65536 bytes"
+
+# Read work is bounded per file: a 1 TiB sparse log must not be read whole.
+scenario="on huge sparse log"
+reset_agent; seed_logs
+rm -f "$LOG_DIR/safechain-l7-proxy.err"
+truncate -s 1T "$LOG_DIR/safechain-l7-proxy.err"
+for i in $(seq 1 300); do printf 'huge log line %03d %0240d\n' "$i" 0; done >>"$LOG_DIR/safechain-l7-proxy.err"
+size=$(stat -c %s "$LOG_DIR/safechain-l7-proxy.err")
+SECONDS=0
+run "$ACTION_DIR/install.sh" AIKIDO_DEBUG_LOGS=true FAKE_START=fail
+[ "$SECONDS" -lt 30 ] || fail_test "took ${SECONDS}s: a log was read past the cap"
+expect_rc 1
+has_line "  L7 proxy stderr (safechain-l7-proxy.err): last 200 lines, 51800 of $size bytes"
+has_line "huge log line 300 $(printf '%0240d' 0)"
+lacks "huge log line 100 "
+rm -f "$LOG_DIR/safechain-l7-proxy.err"
+
+# No usable randomness: no predictable marker, the commands still run with
+# their exit code, and their output can't start a workflow command.
+for od_stub in 'exit 1' 'echo 0123456789abcdef0123456789abcde' 'echo 0123456789ABCDEF0123456789ABCDEF' 'echo "00 11 22 33 44 55 66 77 88 99 aa bb cc dd ee ff 00"'; do
+    printf '#!/bin/sh\n%s\n' "$od_stub" >"$STUB/od"; chmod +x "$STUB/od"
+
+    scenario="no marker ($od_stub): start failure"
+    reset_agent; seed_logs
+    run "$ACTION_DIR/install.sh" AIKIDO_DEBUG_LOGS=true FAKE_START=fail
+    expect_rc 1
+    has_line "::error title=Aikido Device Protection::The agent did not start or never became healthy (exit 1). The end of its logs is in the 'Agent logs' group above."
+    lacks "::stop-commands::aikido-"
+    has_line "Could not pick a stop-commands marker; output lines are prefixed with '| '."
+    has_line "| ::error title=injected-from-daemon-log::this must not become an annotation"
+    has_line "(not shown: could not pick a random stop-commands marker that is not in the log)"
+    lacks_line "::error title=injected-from-daemon-log::this must not become an annotation"
+    expect_only_own_commands
+
+    scenario="no marker ($od_stub): install failure"
+    reset_agent
+    run "$ACTION_DIR/install.sh" AIKIDO_DEBUG_LOGS=true FAKE_INSTALL=fail
+    expect_rc 1
+    has_line "::error title=Aikido Device Protection::The installer failed (exit 3). Its output is in the 'Install Aikido Device Protection' group above."
+    expect_only_own_commands
+
+    scenario="no marker ($od_stub): success"
+    reset_agent; seed_logs
+    run "$ACTION_DIR/install.sh" AIKIDO_DEBUG_LOGS=true AIKIDO_SELF_CHECK=true
+    expect_rc 0
+    [ "$(sed 's/AIKIDO_EOF_[0-9]*/EOF/' "$WORK/github_env")" = "$off_env" ] || fail_test "GITHUB_ENV differs from off mode"
+    has_line "| Installed."
+    expect_only_own_commands
+done
+rm -f "$STUB/od"
 
 scenario="on symlinked log dir"
 reset_agent; seed_logs

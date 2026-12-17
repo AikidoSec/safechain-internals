@@ -2,6 +2,7 @@
 # Synthetic stand-in for install-endpoint-linux.sh.
 echo "Installing Aikido Device Protection (synthetic installer)"
 echo "::warning title=injected-from-installer::must stay inert in debug-logs mode"
+printf 'progress 50%%\r::warning title=cr-injected-from-installer::must stay inert too\n'
 if [ "${FAKE_INSTALL:-ok}" = fail ]; then
     echo "Error: synthetic install failure" >&2
     exit 3
