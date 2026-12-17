@@ -6,9 +6,8 @@
 #   AIKIDO_TOKEN          enrollment token (required)
 #   AIKIDO_SELF_CHECK     "true" fails the step unless traffic goes through the
 #                         agent (default: off)
-#   AIKIDO_DEBUG_LOGS     "true" prints the end of the agent's logs as they are,
-#                         and a summary, when setup fails (default: off; see
-#                         diagnostics.sh)
+#   AIKIDO_DEBUG_LOGS     "true" prints the end of the agent's logs as they are
+#                         when setup fails (default: off; see diagnostics.sh)
 #   GITHUB_ENV            set by Actions; later steps read the variables
 #                         written here. Point it at a temp file to test locally.
 #

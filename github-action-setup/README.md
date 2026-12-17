@@ -27,7 +27,7 @@ Each job runs on its own machine, so add the step to every job that installs pac
 |---|---|---|---|
 | `token` | yes | | Device Protection token. Pass it from a secret. |
 | `self-check` | no | `false` | When `true`, the step fails unless traffic from later steps goes through the agent. It does not test blocking. |
-| `debug-logs` | no | `false` | When `true` and setup fails, prints the end of the agent's logs, unredacted, and a summary into the job log. See [Debugging a failed setup](#debugging-a-failed-setup). |
+| `debug-logs` | no | `false` | When `true` and setup fails, prints the end of the agent's logs, unredacted, into the job log. See [Debugging a failed setup](#debugging-a-failed-setup). |
 
 ## How it works
 
@@ -48,10 +48,7 @@ A failed setup always fails the step. By default, when the agent doesn't start, 
           debug-logs: true
 ```
 
-If the installer, start-up, setup or the self-check fails, the step then prints into the job log, before its error:
-
-- **Agent diagnostics**: one line per log file (missing, skipped, or how many lines and bytes of its size are shown), whether the daemon and proxy processes are running, whether the proxy address, setup marker and `/etc/profile.d/aikido-proxy.sh` exist, and what the shown lines contain: error and warning counts, common network and start-up errors (address in use, permission denied, DNS, TLS, timeouts, refused or reset connections, HTTP 4xx/5xx statuses, panics), the daemon's last proxy step and whether the L7 proxy reported it was listening.
-- **Agent logs: ...**: one group per file, holding the end of that file as the agent wrote it: the last 200 lines and at most 64 KiB, so the first line may be cut. No more than that is read from each file. The files are the daemon's `endpoint-protection.log` and `.err`, and the L7 and L4 proxies' `.err` files and their two newest hourly logs, all in `/var/log/aikidosecurity/endpoint-protection`. Missing files are reported. Symlinks and anything that isn't a regular file are skipped.
+If the installer, start-up, setup or the self-check fails, the step then prints the end of the agent's logs into the job log, before its error. Each file gets its own **Agent logs: ...** group, holding the end of that file as the agent wrote it: the last 200 lines and at most 64 KiB, so the first line may be cut. No more than that is read from each file. The files are the daemon's `endpoint-protection.log` and `.err`, and the L7 and L4 proxies' `.err` files and their two newest hourly logs, all in `/var/log/aikidosecurity/endpoint-protection`. A file that is missing gets one line saying so. Symlinks and anything that isn't a regular file are skipped.
 
 A successful setup prints nothing extra. Nothing is uploaded: the output goes only to the job log, so it works on runners that can't reach Aikido. With `debug-logs` on, the installer's and the agent's output, including these logs, is printed with workflow commands turned off ([`stop-commands`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands)), so a line in a log can't act as a workflow command. If no random marker can be made, the installer and agent output is printed with each line prefixed by `| ` instead, and the log tails are left out.
 
