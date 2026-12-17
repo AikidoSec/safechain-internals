@@ -105,9 +105,9 @@ write_ci_dropin() {
         done
     } >"$tmp/github-actions.conf"
     local dir=/etc/systemd/system/aikido-endpoint-protection.service.d
-    as_root install -d -m 0755 "$dir" &&
-        as_root install -m 0644 "$tmp/github-actions.conf" "$dir/github-actions.conf" &&
-        as_root systemctl daemon-reload
+    as_root install -d -m 0755 "$dir" || return 1
+    as_root install -m 0644 "$tmp/github-actions.conf" "$dir/github-actions.conf" || return 1
+    as_root systemctl daemon-reload
 }
 
 group "Install Aikido Device Protection"
