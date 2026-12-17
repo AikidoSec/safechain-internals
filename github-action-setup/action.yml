@@ -14,7 +14,7 @@ inputs:
     required: false
     default: "false"
   debug-logs:
-    description: When `true` and setup fails, print the end of the agent's daemon and proxy logs, unredacted, and a summary into the job log. Only for jobs whose logs only trusted people can read.
+    description: When `true` and setup fails, print the end of the agent's daemon and proxy logs, unredacted, and a summary into the job log.
     required: false
     default: "false"
 

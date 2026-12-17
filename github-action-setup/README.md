@@ -61,7 +61,3 @@ A successful setup prints nothing extra. Nothing is uploaded: the output goes on
 
 - GitHub-hosted Linux runners (`ubuntu-*`, x64 and arm64). Uses passwordless `sudo`.
 - `container:` jobs on Debian/Ubuntu or Enterprise Linux 9/10 images (runs as root; the image needs `bash` and `curl`).
-
-## Testing
-
-`tests/run-in-docker.sh` runs `tests/test.sh` in throwaway Debian, Ubuntu and Rocky Linux containers, with no network. It runs `install.sh` against a synthetic installer, start command and logs, and checks that with `debug-logs` off the output is exactly what it was before the input existed.

@@ -1,2 +1,0 @@
-2026-12-17T09:59:58.000000Z  INFO safechain_proxy_lib::utils::telemetry: Tracing is set up
-2026-12-17T09:59:59.000000Z  INFO safechain_l7_proxy: data directory ready to be used path="/var/lib/aikidosecurity/endpoint-protection/run"
