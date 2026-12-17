@@ -27,6 +27,7 @@ Each job runs on its own machine, so add the step to every job that installs pac
 |---|---|---|---|
 | `token` | yes | | Device Protection token. Pass it from a secret. |
 | `self-check` | no | `false` | When `true`, the step fails unless traffic from later steps goes through the agent. It does not test blocking. |
+| `debug-logs` | no | `false` | When `true` and setup fails, prints the end of the agent's logs, unredacted, into the job log. See [Debugging a failed setup](#debugging-a-failed-setup). |
 
 ## How it works
 
@@ -35,6 +36,23 @@ Each job runs on its own machine, so add the step to every job that installs pac
 3. Exports the proxy and CA-trust variables the agent writes to `/etc/profile.d/aikido-*.sh` (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, `PIP_CERT`, ...) through `GITHUB_ENV`, so every later step gets them.
 
 The installer always installs the latest agent release.
+
+## Debugging a failed setup
+
+A failed setup always fails the step. By default, when the agent doesn't start, doesn't finish setup or fails the self-check, the step shows the last 100 lines of the daemon's log and error log. For more detail, turn on `debug-logs` and re-run the job:
+
+```yaml
+      - uses: AikidoSec/safechain-internals/github-action-setup@action-v1
+        with:
+          token: ${{ secrets.AIKIDO_TOKEN }}
+          debug-logs: true
+```
+
+If the installer, start-up, setup or the self-check fails, the step then prints the end of the agent's logs into the job log, before its error. Each file gets its own **Agent logs: ...** group, holding the end of that file as the agent wrote it: the last 200 lines and at most 64 KiB, so the first line may be cut. No more than that is read from each file. The files are the daemon's `endpoint-protection.log` and `.err`, and the L7 and L4 proxies' `.err` files and their two newest hourly logs, all in `/var/log/aikidosecurity/endpoint-protection`. A file that is missing gets one line saying so. Symlinks and anything that isn't a regular file are skipped.
+
+A successful setup prints nothing extra. Nothing is uploaded: the output goes only to the job log, so it works on runners that can't reach Aikido. With `debug-logs` on, the installer's and the agent's output, including these logs, is printed with workflow commands turned off ([`stop-commands`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#stopping-and-starting-workflow-commands)), so a line in a log can't act as a workflow command. If no random marker can be made, the installer and agent output is printed with each line prefixed by `| ` instead, and the log tails are left out.
+
+**Only turn this on where you trust everyone who can read the job's logs.** The lines are not redacted. The agent's logs name the machine (device ID, hostname, MAC and IP addresses), local paths, the hosts the agent talks to, and the token with all but a few characters masked by the agent. GitHub hides only the token itself and other registered secrets in the job log; it does not hide anything else. Anyone with read access to the repository can read its job logs, which for a public repository means everyone. GitHub keeps the logs for the repository's retention period (90 days by default), and anyone with write access can delete a run's logs earlier. Turn `debug-logs` off again once you have what you need.
 
 ## Supported
 
