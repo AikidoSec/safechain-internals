@@ -1,0 +1,5 @@
+2026-12-17T10:00:02.000000Z  INFO safechain_l7_proxy: proxy healthcheck tcp listener bound and spawned addr=127.0.0.1:40000
+2026-12-17T10:00:05.000000Z  WARN safechain_proxy_lib::http::remote: failed to fetch remote list status=504 Gateway Timeout
+2026-12-17T10:00:06.000000Z ERROR safechain_proxy_lib::http::remote: client error: tcp connect error: Connection refused (os error 111)
+::endgroup::
+::error file=x,line=1::injected-from-proxy-log

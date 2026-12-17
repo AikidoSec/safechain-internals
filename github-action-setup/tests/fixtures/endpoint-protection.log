@@ -1,0 +1,12 @@
+2026/12/17 10:00:00.000001 Aikido Endpoint Protection daemon starting (synthetic fixture)
+2026/12/17 10:00:00.000200 Device ID: 00000000-0000-4000-8000-000000000000 (synthetic)
+2026/12/17 10:00:01.000001 Starting SafeChain Proxy with command: /opt/aikidosecurity/endpoint-protection/bin/safechain-l7-proxy --bind 127.0.0.1:7654 --meta 127.0.0.1:7655
+2026/12/17 10:00:01.000100 Waiting for proxy to be ready...
+::error title=injected-from-daemon-log::this must not become an annotation
+::add-mask::injected-mask
+::set-env name=INJECTED::1
+::stop-commands::guessed-token
+  ::warning::leading spaces do not make a command safe
+##[error]legacy runner command from the log
+2026/12/17 10:00:02.000001 Cloud auth rejected token AIK_****_TEST with status 401 (synthetic)
+2026/12/17 10:00:03.000001 Waiting for proxy to be ready...

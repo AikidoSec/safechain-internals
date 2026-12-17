@@ -1,0 +1,10 @@
+#!/bin/sh
+# Synthetic stand-in for aikido-endpoint-protection-start --wait-for-healthy.
+LOG_DIR=/var/log/aikidosecurity/endpoint-protection
+if [ "${FAKE_START:-ok}" = fail ]; then
+    echo "Error: daemon started but never became healthy; last lines of logs:" >&2
+    tail -n 50 "$LOG_DIR/endpoint-protection.log" 2>/dev/null || true
+    tail -n 50 "$LOG_DIR/endpoint-protection.err" 2>/dev/null || true
+    exit 1
+fi
+echo "Aikido Endpoint Protection is healthy"
