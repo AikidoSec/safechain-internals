@@ -135,6 +135,7 @@ debug_dump() {
     local dir="$1" label kind name f i=0
     mkdir -p "$dir" || return 0
     endgroup
+    echo "Showing log tails (last $DIAG_MAX_LINES lines, at most $((DIAG_MAX_BYTES / 1024)) KiB per file)."
     while IFS='|' read -r label kind name; do
         while IFS= read -r f; do
             if [ "${f:0:1}" = "!" ]; then
@@ -147,7 +148,7 @@ debug_dump() {
                 echo "Agent logs: $label (${f##*/}): not readable"
                 continue
             fi
-            diag_print_raw "Agent logs: $label ${f##*/} (last $DIAG_MAX_LINES lines, at most $((DIAG_MAX_BYTES / 1024)) KiB)" "$dir/$i"
+            diag_print_raw "Agent logs: $label ${f##*/}" "$dir/$i"
         done < <(diag_resolve "$kind" "$name")
     done < <(diag_files)
 }
