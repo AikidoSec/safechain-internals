@@ -76,9 +76,12 @@ if in_actions; then echo "::add-mask::$AIKIDO_TOKEN"; fi
 if [ "$(id -u)" -eq 0 ]; then
     as_root() { "$@"; }
 elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-    # The installer's own inputs, as it forwards them when it escalates itself.
+    # The installer's own inputs, as it forwards them when it escalates itself,
+    # and the variables the agent detects GitHub Actions from.
     # --preserve-env keeps the token out of the process list (sudo VAR=x would put it in argv).
-    as_root() { sudo -n --preserve-env=AIKIDO_TOKEN,AIKIDO_PACKAGE_FILE "$@"; }
+    as_root() {
+        sudo -n --preserve-env=AIKIDO_TOKEN,AIKIDO_PACKAGE_FILE,CI,GITHUB_ACTIONS,GITHUB_REPOSITORY,GITHUB_REF_NAME,GITHUB_SERVER_URL,GITHUB_RUN_ID "$@"
+    }
 else
     fail "Needs root: run as root or with passwordless sudo."
 fi
