@@ -13,6 +13,10 @@ inputs:
     description: When `true`, the step fails unless traffic from later steps goes through the agent.
     required: false
     default: "false"
+  debug-logs:
+    description: When `true` and setup fails, print the end of the agent's daemon and proxy logs, unredacted, into the job log.
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -22,4 +26,5 @@ runs:
       env:
         AIKIDO_TOKEN: ${{ inputs.token }}
         AIKIDO_SELF_CHECK: ${{ inputs.self-check }}
+        AIKIDO_DEBUG_LOGS: ${{ inputs.debug-logs }}
       run: bash "$GITHUB_ACTION_PATH/install.sh"

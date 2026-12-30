@@ -6,6 +6,8 @@
 #   AIKIDO_TOKEN          enrollment token (required)
 #   AIKIDO_SELF_CHECK     "true" fails the step unless traffic goes through the
 #                         agent (default: off)
+#   AIKIDO_DEBUG_LOGS     "true" prints the end of the agent's logs as they are
+#                         when setup fails (default: off; see diagnostics.sh)
 #   GITHUB_ENV            set by Actions; later steps read the variables
 #                         written here. Point it at a temp file to test locally.
 #
@@ -17,6 +19,9 @@
 # installer is run by hand.
 
 set -euo pipefail
+
+# shellcheck source-path=SCRIPTDIR source=diagnostics.sh
+. "$(dirname "${BASH_SOURCE[0]}")/diagnostics.sh"
 
 readonly INSTALLER_URL="https://raw.githubusercontent.com/AikidoSec/safe-chain/main/install-scripts/install-endpoint-linux.sh"
 START=/usr/bin/aikido-endpoint-protection-start
@@ -43,6 +48,10 @@ endgroup() {
 }
 
 fail() {
+    # Armed once the install starts, after the token mask is registered.
+    if [ "${diag_armed:-}" = 1 ] && debug_logs; then
+        (debug_dump "$tmp/diag") || true
+    fi
     if in_actions; then
         echo "::error title=Aikido Device Protection::$1"
     else
@@ -54,6 +63,8 @@ fail() {
 # The runner is gone after the job, so its log files can't be read later:
 # print the end of the agent's logs into the job log before failing.
 show_agent_logs() {
+    # debug-logs: fail() prints these logs and more.
+    if debug_logs; then return 0; fi
     endgroup
     group "Agent logs (last 100 lines)"
     for f in "$LOG_DIR/endpoint-protection.log" "$LOG_DIR/endpoint-protection.err"; do
@@ -90,19 +101,20 @@ command -v curl >/dev/null 2>&1 || fail "curl is required. Install it before thi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+diag_armed=1
 
 group "Install Aikido Device Protection"
 curl -fsSL --retry 3 -o "$tmp/install.sh" "$INSTALLER_URL" || fail "Could not download the installer from $INSTALLER_URL"
 export AIKIDO_TOKEN
 # Already root here, so the installer skips its own sudo/doas escalation
-as_root sh "$tmp/install.sh" --container ||
+contained as_root sh "$tmp/install.sh" --container ||
     fail "The installer failed (exit $?). Its output is in the 'Install Aikido Device Protection' group above."
 endgroup
 
 group "Start Aikido Device Protection"
 # With systemd running (hosted runners) the package already started the unit
 # and this only waits; in a job container it starts the daemon.
-as_root "$START" --wait-for-healthy || {
+contained as_root "$START" --wait-for-healthy || {
     rc=$?
     show_agent_logs
     fail "The agent did not start or never became healthy (exit $rc). The end of its logs is in the 'Agent logs' group above."
